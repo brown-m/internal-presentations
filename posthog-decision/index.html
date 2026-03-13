@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analytics Platform Decision: PostHog</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Sora', 'DM Sans', system-ui, sans-serif; background: #0B1120; color: #E8ECF4; min-height: 100vh; }
+  .hero { background: linear-gradient(135deg, #0B1120 0%, #182040 50%, #0f2027 100%); padding: 44px 40px 28px; border-bottom: 1px solid rgba(255,255,255,0.08); position: relative; overflow: hidden; }
+  .hero-glow { position: absolute; top: -100px; right: -60px; width: 380px; height: 380px; background: radial-gradient(circle, rgba(16,185,129,0.09) 0%, transparent 70%); border-radius: 50%; }
+  .hero-inner { max-width: 1100px; margin: 0 auto; position: relative; }
+  .badge-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .badge { background: linear-gradient(135deg,#10B981,#059669); color: #fff; font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 16px; letter-spacing: 1.4px; text-transform: uppercase; }
+  .badge-date { color: #8B95A9; font-size: 12px; }
+  h1 { font-size: clamp(30px,4vw,46px); font-weight: 800; line-height: 1.08; margin: 14px 0 10px; background: linear-gradient(135deg,#FFFFFF,#B8C4D6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -1.5px; }
+  .hero-sub { font-size: 16px; color: #A8B3C7; max-width: 760px; line-height: 1.6; margin: 0 0 22px; }
+  .stats { display: flex; gap: 14px; flex-wrap: wrap; }
+  .stat { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px 16px; }
+  .stat-label { font-size: 10px; color: #8B95A9; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; margin-bottom: 3px; }
+  .stat-value { font-size: 15px; font-weight: 700; color: #34D399; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 40px; }
+  .tabs { display: flex; gap: 2px; padding-top: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); overflow-x: auto; }
+  .tab { padding: 9px 18px; font-size: 12px; font-weight: 500; color: #8B95A9; background: transparent; border: none; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; cursor: pointer; font-family: inherit; white-space: nowrap; transition: all 0.15s; }
+  .tab:hover { color: #C5CDD9; }
+  .tab.active { font-weight: 700; color: #34D399; background: rgba(16,185,129,0.08); border-bottom-color: #34D399; }
+  .tab-content { padding: 24px 0 48px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .section { background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 20px; }
+  .label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 8px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .stack { display: flex; flex-direction: column; gap: 14px; }
+  .arrow-item { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: #D0D7E3; line-height: 1.5; margin-top: 6px; }
+  .arrow-icon { flex-shrink: 0; margin-top: 3px; }
+  .matrix { background: rgba(255,255,255,0.03); border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); overflow: hidden; }
+  .matrix-row { display: grid; grid-template-columns: 1fr 100px 100px 130px; }
+  .matrix-header { border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .matrix-header .cell { padding: 12px 8px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; text-align: center; }
+  .matrix-header .cell:first-child { text-align: left; padding-left: 16px; color: #8B95A9; }
+  .matrix-header .cell-ph { color: #34D399; background: rgba(16,185,129,0.05); }
+  .matrix-header .cell-hj { color: #FBBF24; }
+  .matrix-header .cell-cs { color: #A5B4FC; }
+  .matrix-body .matrix-row { border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .matrix-body .matrix-row:last-child { border-bottom: none; }
+  .matrix-body .cell { padding: 10px 8px; display: flex; justify-content: center; align-items: center; }
+  .matrix-body .cell:first-child { justify-content: flex-start; padding-left: 16px; font-size: 13px; color: #D0D7E3; }
+  .matrix-body .cell-ph { background: rgba(16,185,129,0.03); }
+  .icon-full, .icon-half, .icon-none { width: 16px; height: 16px; border-radius: 50%; display: inline-block; position: relative; }
+  .icon-full { background: #10B981; }
+  .icon-full::after { content: ''; position: absolute; top: 4px; left: 3.5px; width: 9px; height: 5px; border-left: 1.8px solid #fff; border-bottom: 1.8px solid #fff; transform: rotate(-45deg); }
+  .icon-half { background: #F59E0B; }
+  .icon-half::after { content: ''; position: absolute; top: 7px; left: 4px; width: 8px; height: 0; border-top: 1.8px solid #fff; border-radius: 1px; }
+  .icon-none { background: #EF4444; }
+  .icon-none::after, .icon-none::before { content: ''; position: absolute; top: 7px; left: 3px; width: 10px; height: 0; border-top: 1.8px solid #fff; border-radius: 1px; }
+  .icon-none::after { transform: rotate(45deg); }
+  .icon-none::before { transform: rotate(-45deg); }
+  .legend { display: flex; gap: 14px; font-size: 11px; color: #8B95A9; margin-top: 14px; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .cost-card { border-radius: 10px; padding: 20px; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08); }
+  .cost-card.highlight { border: 1px solid rgba(16,185,129,0.25); background: rgba(16,185,129,0.05); }
+  .cost-card .price { font-size: 22px; font-weight: 800; color: #FFFFFF; }
+  .cost-card .price small { font-size: 13px; font-weight: 400; color: #8B95A9; }
+  .cost-card .price .warn { font-size: 13px; color: #F87171; }
+  .cost-card .note { font-size: 12px; color: #A8B3C7; margin-top: 4px; }
+  .arch-row { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+  .arch-node { border-radius: 10px; padding: 14px 20px; text-align: center; min-width: 110px; }
+  .arch-node.big { padding: 18px 28px; min-width: 140px; }
+  .arch-node .name { font-weight: 700; white-space: pre-line; }
+  .arch-node .sub { font-size: 10px; color: #A8B3C7; margin-top: 3px; }
+  .arch-arrow { font-size: 20px; color: #6B7589; font-weight: 300; }
+  .step { display: flex; gap: 14px; padding: 12px 14px; background: rgba(16,185,129,0.05); border-radius: 8px; border-left: 3px solid rgba(16,185,129,0.35); }
+  .step-num { width: 26px; height: 26px; border-radius: 50%; background: rgba(16,185,129,0.18); color: #34D399; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+  .step-title { font-size: 13px; font-weight: 700; color: #F0F3F8; margin-bottom: 1px; }
+  .step-desc { font-size: 12px; color: #A8B3C7; line-height: 1.4; font-style: italic; }
+  .mcp-cat { background: rgba(16,185,129,0.05); border-radius: 8px; padding: 14px; }
+  .mcp-cat-title { font-size: 12px; font-weight: 700; color: #34D399; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.8px; }
+  .mcp-item { font-size: 12px; color: #D0D7E3; display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
+  .mcp-dot { width: 4px; height: 4px; border-radius: 50%; background: #34D399; flex-shrink: 0; }
+  .phase { display: flex; gap: 16px; padding: 16px; background: rgba(255,255,255,0.03); border-radius: 8px; }
+  .phase-label { min-width: 100px; width: 100px; flex-shrink: 0; }
+  .phase-week { font-size: 11px; font-weight: 700; color: #34D399; text-transform: uppercase; letter-spacing: 0.8px; }
+  .phase-title { font-size: 12px; color: #8B95A9; margin-top: 2px; }
+  .phase-items { display: flex; flex-direction: column; gap: 5px; border-left: 2px solid rgba(16,185,129,0.2); padding-left: 14px; }
+  .phase-item { font-size: 12px; color: #D0D7E3; line-height: 1.45; display: flex; gap: 8px; align-items: flex-start; }
+  .phase-dot { width: 5px; height: 5px; border-radius: 50%; background: #34D399; flex-shrink: 0; margin-top: 5px; }
+  .cta { text-align: center; padding: 28px; border: 1px solid rgba(16,185,129,0.25); background: linear-gradient(135deg, rgba(16,185,129,0.07), rgba(16,185,129,0.03)); border-radius: 10px; }
+  .cta h3 { font-size: 18px; font-weight: 700; color: #FFFFFF; margin-bottom: 6px; }
+  .cta p { font-size: 14px; color: #A8B3C7; max-width: 600px; margin: 0 auto; line-height: 1.6; }
+  .cta .url { margin-top: 16px; font-size: 13px; color: #A8B3C7; }
+  .stakeholder { padding: 20px; }
+  .stakeholder-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .stakeholder-icon { font-size: 22px; }
+  .stakeholder-role { font-size: 15px; font-weight: 700; }
+  .stakeholder-name { font-size: 12px; color: #8B95A9; margin-left: 4px; font-weight: 400; }
+  .sub-heading { font-size: 14px; font-weight: 600; color: #F0F3F8; margin-bottom: 8px; }
+  .why-block { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #D0D7E3; line-height: 1.5; }
+  strong { color: #F0F3F8; }
+  @media (max-width: 768px) {
+    .hero { padding: 28px 20px 20px; }
+    .container { padding: 0 20px; }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .matrix-row { grid-template-columns: 1fr 70px 70px 95px; }
+    .matrix-body .cell:first-child { font-size: 11px; }
+    .arch-row { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div class="hero"><div class="hero-glow"></div><div class="hero-inner">
+  <div class="badge-row"><div class="badge">DECISION</div><span class="badge-date">Analytics Platform — March 2026</span></div>
+  <h1>Recommendation: PostHog as our single analytics platform.</h1>
+  <p class="hero-sub">Replace Hotjar. Skip Contentsquare. PostHog gives us funnels, A/B testing, session replays, feature flags, HubSpot + Stripe integrations, and AI-queryable analytics via MCP — in one tool, with a generous free tier and no per-seat fees.</p>
+  <div class="stats">
+    
+    
+    <div class="stat"><div class="stat-label">A/B tests</div><div class="stat-value">Built-in</div></div>
+    <div class="stat"><div class="stat-label">HubSpot</div><div class="stat-value">Native 2-way</div></div>
+    <div class="stat"><div class="stat-label">Stripe</div><div class="stat-value">Revenue import</div></div>
+    <div class="stat"><div class="stat-label">Team seats</div><div class="stat-value">Unlimited</div></div>
+  </div>
+</div></div>
+<div class="container">
+  <div class="tabs"><button class="tab active" data-tab="why">Why PostHog</button><button class="tab" data-tab="stack">Our Stack</button><button class="tab" data-tab="people">By Stakeholder</button><button class="tab" data-tab="ai">AI + MCP</button><button class="tab" data-tab="go">Get Started</button></div>
+  <div class="tab-content">
+    <div class="tab-panel active" id="panel-why"><div class="stack">
+      <div class="matrix"><div class="matrix-row matrix-header"><div class="cell">Capability</div><div class="cell cell-ph">PostHog</div><div class="cell cell-hj">Hotjar</div><div class="cell cell-cs">Contentsquare</div></div><div class="matrix-body" id="matrix-body"></div></div>
+      <div class="legend"><span><span class="icon-full"></span> Full</span><span><span class="icon-half"></span> Partial</span><span><span class="icon-none"></span> None</span></div>
+      <div class="grid-2">
+        <div class="section"><div class="label" style="color:#F87171">Why not Hotjar</div><div class="why-block"><div>No A/B testing, no feature flags, no product analytics, no data warehouse. It's a qualitative UX tool only — session replays, heatmaps, and surveys.</div><div>Hotjar merged into Contentsquare (July 2025). New signups go to CS. The standalone product is on sunset trajectory.</div><div>Session replays are sampled (35–500/day). PostHog gives 5,000/month free with no daily cap.</div><div>PostHog's replays include console logs, network monitoring, and error correlation — Hotjar's don't.</div></div></div>
+        <div class="section"><div class="label" style="color:#A5B4FC">Why not Contentsquare</div><div class="why-block"><div>Enterprise pricing: $24K–$300K+/year with opaque tiers and annual contracts. PostHog starts free.</div><div>No built-in A/B testing or feature flags. Still requires Optimizely or VWO on top — more cost, more vendors.</div><div>Designed for e-commerce UX optimization. Our use case is custom enterprise software — not a storefront.</div><div>Cloud-only, closed-source. No self-hosting, no MIT license, no data ownership.</div></div></div>
+      </div>
+      <div class="grid-3">
+        <div class="cost-card highlight"><div class="label" style="color:#34D399">PostHog</div><div class="price">$0 → ~$800<small>/mo</small></div><div class="note">Usage-based. Free tier covers most early usage. No per-seat fees. Everything included.</div></div>
+        <div class="cost-card"><div class="label" style="color:#FBBF24">Hotjar + tools to match</div><div class="price">$158+<small>/mo</small> <span class="warn">+ analytics + A/B</span></div><div class="note">Per-site pricing. Need Amplitude ($5K–$50K/yr) + LaunchDarkly for flags.</div></div>
+        <div class="cost-card"><div class="label" style="color:#A5B4FC">Contentsquare</div><div class="price">$24K–$300K+<small>/yr</small></div><div class="note">Sales-led. Annual contracts. Still needs separate experimentation tool.</div></div>
+      </div>
+    </div></div>
+
+    <div class="tab-panel" id="panel-stack"><div class="stack">
+      <div class="section" style="text-align:center;padding:28px">
+        <div class="label" style="color:#34D399">How PostHog connects our stack</div>
+        <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:16px 0">
+          <div class="arch-node" style="background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3)"><div class="name" style="color:#60A5FA;font-size:13px">WordPress<br>Landing Pages</div><div class="sub">JS snippet</div></div>
+          <div class="arch-node" style="background:rgba(236,72,153,0.12);border:1px solid rgba(236,72,153,0.3)"><div class="name" style="color:#F472B6;font-size:13px">Web Apps<br>React / Next.js</div><div class="sub">React SDK</div></div>
+          <div class="arch-node" style="background:rgba(192,132,252,0.12);border:1px solid rgba(192,132,252,0.3)"><div class="name" style="color:#C084FC;font-size:13px">Mobile Apps<br>Flutter iOS/Android</div><div class="sub">Flutter SDK</div></div>
+        </div>
+        <div style="color:#6B7589;font-size:16px;margin:4px 0">↓ &nbsp;events &nbsp;↓</div>
+        <div style="display:flex;justify-content:center;margin:8px 0">
+          <div class="arch-node big" style="background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.3)"><div class="name" style="color:#34D399;font-size:16px">PostHog</div><div class="sub">Analytics Hub</div></div>
+        </div>
+        <div style="color:#6B7589;font-size:16px;margin:4px 0">↕ &nbsp;data &nbsp;↕</div>
+        <div style="display:flex;justify-content:center;gap:16px;margin:8px 0">
+          <div class="arch-node" style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3)"><div class="name" style="color:#FBBF24;font-size:13px">HubSpot CRM</div><div class="sub">2-way sync</div></div>
+          <div class="arch-node" style="background:rgba(129,140,248,0.12);border:1px solid rgba(129,140,248,0.3)"><div class="name" style="color:#A5B4FC;font-size:13px">Stripe</div><div class="sub">Revenue import</div></div>
+          <div class="arch-node" style="background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.3)"><div class="name" style="color:#34D399;font-size:13px">Claude (MCP)</div><div class="sub">AI queries + config</div></div>
+        </div>
+      </div>
+      <div class="section"><div class="label" style="color:#60A5FA">WordPress Landing Pages</div><div class="grid-2"><div><div class="sub-heading">How it works</div><div id="wp-how"></div></div><div><div class="sub-heading">Things to know</div><div id="wp-know"></div></div></div></div>
+      <div class="section"><div class="label" style="color:#F472B6">Web Apps — React / Next.js</div><div class="grid-2"><div><div class="sub-heading">Integration</div><div id="webapp-how"></div></div><div><div class="sub-heading">What you get</div><div id="webapp-get"></div></div></div></div>
+      <div class="section"><div class="label" style="color:#C084FC">Mobile Apps — Flutter (iOS & Android)</div><div class="grid-2"><div><div class="sub-heading">Integration</div><div id="mobile-how"></div></div><div><div class="sub-heading">What you get</div><div id="mobile-get"></div></div></div></div>
+      <div class="section"><div class="label" style="color:#FBBF24">HubSpot CRM — Bidirectional</div><div class="grid-2"><div><div class="sub-heading">HubSpot → PostHog (data warehouse)</div><div id="hs-in"></div></div><div><div class="sub-heading">PostHog → HubSpot (CDP pipeline)</div><div id="hs-out"></div></div></div></div>
+      <div class="section"><div class="label" style="color:#A5B4FC">Stripe Revenue</div><div id="stripe-info"></div></div>
+    </div></div>
+
+    <div class="tab-panel" id="panel-people"><div class="grid-2" id="stakeholders"></div></div>
+
+    <div class="tab-panel" id="panel-ai"><div class="stack">
+      <div class="section"><div class="label" style="color:#34D399">PostHog MCP Server — query and configure analytics from Claude</div><p style="font-size:14px;color:#A8B3C7;line-height:1.6;margin:0 0 16px">PostHog's official MCP server (production-ready, 80+ tools) connects to Claude Desktop, Claude Code, Cursor, and VS Code. It's not just read-only — it can <strong>create dashboards, set up funnels, configure feature flags, launch experiments, and deploy surveys</strong> through natural language. Neither Hotjar nor Contentsquare offer anything comparable.</p><div style="font-size:13px;font-weight:700;color:#34D399;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Example: "Did our new landing page version improve conversion?"</div><div class="stack" style="gap:10px" id="mcp-steps"></div></div>
+      <div class="section"><div class="label" style="color:#34D399">What else you can do via MCP</div><div class="grid-3" id="mcp-cats"></div></div>
+    </div></div>
+
+    <div class="tab-panel" id="panel-go"><div class="stack">
+      <div class="section" style="border:1px solid rgba(16,185,129,0.25);background:linear-gradient(135deg,rgba(16,185,129,0.05),rgba(16,185,129,0.02))">
+        <div class="label" style="color:#34D399">Implementation Plan</div>
+        <div style="font-size:13px;color:#A8B3C7;margin-bottom:14px;line-height:1.5">PostHog space already created. Next steps to get the team live.</div>
+        <div class="stack" style="margin-top:4px" id="phases"></div>
+      </div>
+      <div class="grid-2">
+        <div class="section"><div class="label" style="color:#FBBF24">Risks & Mitigations</div><div id="risks"></div></div>
+        <div class="section"><div class="label" style="color:#34D399">Why this is low-risk</div><div id="low-risk"></div></div>
+      </div>
+      <div class="cta"><h3>We're already in — let's go.</h3><p>PostHog space is created. Once the team is invited and we have the corporate card on file, we can have the snippet deployed and autocapturing within the hour.</p><div class="url">Action needed: Corporate card added to PostHog billing · Matt to invite team · Angelo to coordinate snippet deployment</div></div>
+    </div></div>
+  </div>
+</div>
+
+<script>
+function arrow(color) { return '<svg class="arrow-icon" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7H12M9 4L12 7L9 10" stroke="'+color+'" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
+function items(el, arr, color) { el.innerHTML = arr.map(t => '<div class="arrow-item">'+arrow(color)+'<span>'+t+'</span></div>').join(''); }
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// Matrix
+[["Funnel Analytics (20-step, timed)","full","partial","full"],["A/B Testing & Experiments","full","none","none"],["Feature Flags & Rollouts","full","none","none"],["Session Replays","full","full","full"],["Heatmaps (click, scroll, move)","full","full","full"],["Retention, Cohorts, Lifecycle","full","none","full"],["Surveys (NPS, CSAT, PMF)","full","full","full"],["Built-in Data Warehouse","full","none","partial"],["HubSpot Integration","full","none","partial"],["Stripe Revenue Import","full","none","none"],["WordPress Autocapture","full","partial","partial"],["AI / MCP Integration","full","none","partial"],["Self-Hosting (MIT License)","full","none","none"]].forEach(r => {
+  const row = document.createElement('div'); row.className = 'matrix-row';
+  row.innerHTML = '<div class="cell">'+r[0]+'</div><div class="cell cell-ph"><span class="icon-'+r[1]+'"></span></div><div class="cell"><span class="icon-'+r[2]+'"></span></div><div class="cell"><span class="icon-'+r[3]+'"></span></div>';
+  document.getElementById('matrix-body').appendChild(row);
+});
+
+// Stack tab content
+items(document.getElementById('wp-how'), ["Add JS snippet via WPCode plugin or header.php — 5 min setup","Autocapture tracks: pageviews, clicks, form submissions, scroll depth, rage clicks, web vitals","UTM parameters, traffic sources, referrers captured automatically","Custom events via posthog.capture() for specific CTAs and form steps","Works identically on Next.js via dedicated React SDK"], '#60A5FA');
+items(document.getElementById('wp-know'), ["Exclude PostHog from WP caching plugin JS minification to avoid missed events","Ad blockers reduce capture ~10–30% — mitigate with PostHog's free reverse proxy (CNAME)","Cookieless mode available — eliminates cookie consent banners entirely","Actions feature groups autocaptured events retroactively — applies to historical data"], '#FBBF24');
+items(document.getElementById('webapp-how'), ["Official React and Next.js SDKs — posthog-js and posthog-js/react","npm install posthog-js, initialize with project key — same autocapture as web","Next.js: dedicated integration with App Router and Pages Router support","Captures pageviews, clicks, form submissions, custom events automatically","Feature flags evaluate client-side for instant UI changes and A/B test variant assignment"], '#F472B6');
+items(document.getElementById('webapp-get'), ["Full product analytics: funnels, retention, cohorts, lifecycle across all web apps","Session replays inside the app — watch users navigate onboarding flows","Feature flags for gradual rollouts and experiments on new features","Same PostHog project captures marketing site + web app = end-to-end funnel from acquisition to activation","Identified users (post-login) link to HubSpot contacts and Stripe subscriptions via email"], '#F472B6');
+items(document.getElementById('mobile-how'), ["Official PostHog Flutter SDK — works on both iOS and Android from single codebase","Install via pubspec.yaml, initialize with project key and host URL","Autocapture available for screen views and basic interactions","Custom events via Posthog().capture() for onboarding steps, feature usage, conversions","Feature flags and A/B experiments work natively in Flutter"], '#C084FC');
+items(document.getElementById('mobile-get'), ["Session replays on mobile — watch real user sessions on iOS and Android","Mobile-specific analytics: screen views, app open/close, deep link tracking","Same funnels span web and mobile — track users across platforms","Feature flags for mobile A/B tests without app store resubmission","Unified user profiles: web app + mobile app events merge under one user identity"], '#C084FC');
+items(document.getElementById('hs-in'), ["Native managed source — OAuth setup, automatic sync","Imports: contacts, companies, deals (stages + amounts), emails, meetings, tickets","Queryable via SQL alongside product events — join on email",'Example: "Which deals came from users who hit our pricing page 3+ times?"'], '#FBBF24');
+items(document.getElementById('hs-out'), ["Native CDP destination — creates/updates HubSpot contacts on PostHog events","Behavioral Events API — push product usage as custom events on CRM contacts","Sales reps see in-context product engagement directly in HubSpot records","Also works via n8n, Zapier, Make for custom flows"], '#FBBF24');
+items(document.getElementById('stripe-info'), ["Native data warehouse source — imports charges, customers, invoices, subscriptions, products, prices","Revenue Analytics dashboard (beta) auto-generates MRR, ARPU, LTV, growth rate","Join Stripe revenue with product events via SQL: which features do paying customers use most?","Join with HubSpot: compare deal forecast amounts against actual Stripe payments per customer"], '#A5B4FC');
+items(document.getElementById('risks'), ["WP caching plugins can break snippet — exclude PostHog from JS optimization on day 1","HubSpot sync is full-refresh only — fine at our scale, monitor if contact volume grows","Stripe incremental sync captures new records but doesn't update existing ones","MCP default API key limits writes to feature flags — expand scopes for full config access"], '#FBBF24');
+items(document.getElementById('low-risk'), ["Free tier covers 1M events + 5K replays + 1M flag requests — validate before paying anything","No annual contract, no procurement — already up and running","MIT-licensed open source — if PostHog disappears, we can self-host","Run alongside existing Hotjar during transition, then remove once validated"], '#34D399');
+
+// Stakeholders
+[{role:"CEO",name:"Eric",icon:"🎯",color:"#34D399",points:["One vendor, one bill — replaces Hotjar and eliminates need for separate A/B testing and feature flag tools","Usage-based pricing with $0 start — no annual contracts, no procurement overhead","Open source (MIT) = no vendor lock-in. Can self-host if needed for enterprise customers","Session replays are competitive with Hotjar — plus they link to funnels, errors, and experiments","AI-queryable: ask Claude for metrics directly via MCP instead of waiting for analyst reports"]},{role:"CMO",name:"Angelo",icon:"📊",color:"#60A5FA",points:["Full acquisition funnel: WordPress landing page → signup → activation, all in one tool","A/B test landing page variants natively — no need for Optimizely or VWO","Heatmaps, session replays, and rage click detection on marketing pages","UTM tracking, traffic source attribution, bounce rates out of the box","Built-in NPS/CSAT surveys — no separate Hotjar survey subscription needed"]},{role:"UX",name:"Chris",icon:"🎨",color:"#FBBF24",points:["Session replays include console logs, network requests, and error tracking — debug alongside observe","Click from a funnel drop-off step directly into replays of those specific users","Rage click detection + dead click tracking surfaces frustration automatically","Filter replays by feature flag variant, cohort, or user properties","Heatmaps (click, scroll, movement) available on any page with the snippet installed"]},{role:"Sales",name:"Vinicius",icon:"🤝",color:"#F472B6",points:["HubSpot integration is bidirectional — product usage data flows into CRM contact records automatically","See which features prospects engage with before sales calls","Group analytics: measure engagement at the account level, not just individual users","Stripe revenue data joins with product events — track trial-to-paid by segment","Custom dashboards for pipeline health, feature adoption, and expansion signals"]},{role:"Product",name:"Matt",icon:"🧩",color:"#C084FC",points:["AARRR metrics across the full funnel: acquisition → activation → revenue → retention → referral","Configure everything via MCP in Claude — dashboards, funnels, flags, experiments, surveys","Run experiments to measure whether new versions improve conversion or not","Onboarding step tracking with conversion timing and drop-off correlation analysis","HogQL (SQL) access for custom queries joining product events, HubSpot deals, and Stripe revenue"]}].forEach(s => {
+  const d = document.createElement('div'); d.className = 'section stakeholder';
+  d.innerHTML = '<div class="stakeholder-header"><span class="stakeholder-icon">'+s.icon+'</span><span class="stakeholder-role" style="color:'+s.color+'">'+s.role+'</span><span class="stakeholder-name">— '+s.name+'</span></div><div class="stakeholder-points">'+s.points.map(p => '<div class="arrow-item">'+arrow(s.color)+'<span>'+p+'</span></div>').join('')+'</div>';
+  document.getElementById('stakeholders').appendChild(d);
+});
+
+// MCP Steps
+[["1","Ask Claude",'"Compare signup conversion rates on our landing page: this week vs last week"'],["2","MCP queries PostHog","Runs FunnelsQuery on $pageview → signup events, filtered by landing page URL, with date comparison"],["3","Claude responds",'"Conversion improved from 3.2% to 4.8% — a 50% lift. Statistical significance: 94%."'],["4","Go deeper",'"Show me session replays of users who dropped off at the pricing step" — Claude queries replay metadata and surfaces the sessions']].forEach(s => {
+  const d = document.createElement('div'); d.className = 'step';
+  d.innerHTML = '<div class="step-num">'+s[0]+'</div><div><div class="step-title">'+s[1]+'</div><div class="step-desc">'+s[2]+'</div></div>';
+  document.getElementById('mcp-steps').appendChild(d);
+});
+
+// MCP Cats
+[{cat:"Query",items:["Run trend/funnel/retention queries","Execute HogQL (SQL)","Natural language → HogQL","Pull experiment results","Retrieve dashboard data"]},{cat:"Configure",items:["Create actions & event definitions","Build funnel insights","Create & update dashboards","Set up feature flags","Launch A/B experiments"]},{cat:"Monitor",items:["List error tracking issues","Query application logs","Check LLM analytics","View survey responses","Manage CDP functions"]}].forEach(c => {
+  const d = document.createElement('div'); d.className = 'mcp-cat';
+  d.innerHTML = '<div class="mcp-cat-title">'+c.cat+'</div>'+c.items.map(i => '<div class="mcp-item"><div class="mcp-dot"></div>'+i+'</div>').join('');
+  document.getElementById('mcp-cats').appendChild(d);
+});
+
+// Phases
+[{week:"Today",title:"Team + billing",items:["Invite Eric, Angelo, Chris, and Vinicius to the PostHog space","Add corporate card to PostHog billing (unlocks paid features when needed)","Add JS snippet to WordPress landing pages via WPCode plugin — 5 min per site","Autocapture starts immediately — pageviews, clicks, form submits, scroll depth","Set up reverse proxy (CNAME) to mitigate ad blockers"]},{week:"Tomorrow",title:"Events + funnels",items:["Create Actions for acquisition steps: landing page → CTA click → signup → form submit","Build conversion funnel insights with timing analysis","Add posthog.capture() for product onboarding steps","Set up CMO dashboard for Angelo: traffic sources, bounce rates, top pages","Enable session replays + heatmaps for Chris"]},{week:"This week",title:"Integrations",items:["Link HubSpot as data warehouse source (OAuth — takes minutes)","Link Stripe as data warehouse source (restricted API key)","Configure PostHog → HubSpot CDP destination (behavioral events for Vinicius)","Build cross-source dashboard: acquisition → pipeline → revenue","Connect PostHog MCP server to Claude Desktop"]},{week:"Next week",title:"First experiment",items:["Set up first feature flag for a landing page A/B test","Launch experiment with conversion funnel as primary metric","Build stakeholder dashboards: Angelo (acquisition), Vinicius (pipeline), Chris (replays)","Remove Hotjar snippet from all properties","Quick team walkthrough: PostHog UI, saved insights, dashboards"]}].forEach(p => {
+  const d = document.createElement('div'); d.className = 'phase';
+  d.innerHTML = '<div class="phase-label"><div class="phase-week">'+p.week+'</div><div class="phase-title">'+p.title+'</div></div><div class="phase-items">'+p.items.map(i => '<div class="phase-item"><div class="phase-dot"></div>'+i+'</div>').join('')+'</div>';
+  document.getElementById('phases').appendChild(d);
+});
+</script>
+</body>
+</html>
